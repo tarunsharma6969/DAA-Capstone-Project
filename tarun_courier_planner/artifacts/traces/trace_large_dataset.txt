@@ -1,0 +1,218 @@
+
+================================================================================
+PHASE 1 — COURIER PROBLEM DESIGN & SYSTEM ARCHITECTURE
+================================================================================
+Scenario         : metro_large_grid
+Central Hub      : Node 0 (Central Hub)
+Road Network     : 180 intersections, 327 weighted roads (km) | Connected=True
+Parcel Manifest  : 450 parcels (Total Cargo Weight = 4329 kg)
+Vehicle Specs    : Capacity = 100 kg | Speed = 32 km/h | Stop Dwell = 5 min | Hub Reload = 10 min
+
+End-to-End Algorithmic Pipeline:
+  Manifest -> [Merge Sort: Deadline & Tier] -> [0/1 Knapsack DP: Optimal Van Load]
+           -> [Dijkstra Min-Heap: Shortest Paths] -> [Nearest-Neighbor TSP + 2-Opt: Route]
+
+================================================================================
+PHASE 2 — PARCEL PRIORITIZATION & OPTIMAL BOX FILLING
+================================================================================
+Step 2A: Prioritized Manifest (Merge Sort: Deadline ASC, Tier DESC, Value DESC)
++-----------+----------------+---------+-------+--------------+------+
+| Parcel ID | Destination    | Wt (kg) | Value | Deadline (h) | Tier |
++-----------+----------------+---------+-------+--------------+------+
+| PKG-0347  | 172 (Zone-172) | 3       | 76    | 1.5          | 3    |
+| PKG-0443  | 82 (Zone-82)   | 11      | 32    | 1.5          | 3    |
+| PKG-0343  | 153 (Zone-153) | 11      | 20    | 1.5          | 1    |
+| PKG-0330  | 142 (Zone-142) | 8       | 95    | 1.6          | 5    |
+| PKG-0035  | 105 (Zone-105) | 13      | 66    | 1.6          | 5    |
+| PKG-0013  | 37 (Zone-37)   | 11      | 94    | 1.6          | 3    |
+| PKG-0007  | 11 (Zone-11)   | 10      | 86    | 1.6          | 2    |
+| PKG-0406  | 64 (Zone-64)   | 3       | 76    | 1.6          | 2    |
+| PKG-0075  | 47 (Zone-47)   | 15      | 34    | 1.6          | 1    |
+| PKG-0123  | 118 (Zone-118) | 5       | 25    | 1.6          | 1    |
++-----------+----------------+---------+-------+--------------+------+
+... (440 additional parcels omitted for brevity)
+
+Step 2B: Trip 1 Optimal Packing Plan (Load: 100/100 kg | Priority Value: 1817)
++-----------------+-------------------+---------+-------+--------------+
+| Selected Parcel | Customer Location | Wt (kg) | Value | Deadline (h) |
++-----------------+-------------------+---------+-------+--------------+
+| PKG-0347        | Zone-172          | 3       | 76    | 1.5          |
+| PKG-0330        | Zone-142          | 8       | 95    | 1.6          |
+| PKG-0406        | Zone-64           | 3       | 76    | 1.6          |
+| PKG-0126        | Zone-23           | 5       | 56    | 1.9          |
+| PKG-0134        | Zone-40           | 6       | 70    | 2.3          |
+| PKG-0169        | Zone-84           | 6       | 93    | 2.3          |
+| PKG-0305        | Zone-32           | 2       | 90    | 2.3          |
+| PKG-0156        | Zone-6            | 3       | 53    | 2.4          |
+| PKG-0401        | Zone-104          | 5       | 54    | 2.7          |
+| PKG-0448        | Zone-47           | 4       | 78    | 2.8          |
+| PKG-0294        | Zone-74           | 5       | 83    | 2.9          |
+| PKG-0409        | Zone-76           | 7       | 90    | 3.1          |
+| PKG-0095        | Zone-166          | 2       | 70    | 3.4          |
+| PKG-0337        | Zone-128          | 5       | 60    | 3.8          |
+| PKG-0363        | Zone-4            | 6       | 86    | 4.0          |
+| PKG-0163        | Zone-123          | 2       | 86    | 4.3          |
+| PKG-0210        | Zone-154          | 4       | 86    | 4.4          |
+| PKG-0220        | Zone-154          | 3       | 69    | 4.5          |
+| PKG-0107        | Zone-163          | 6       | 67    | 4.7          |
+| PKG-0254        | Zone-66           | 3       | 37    | 4.9          |
+| PKG-0170        | Zone-143          | 6       | 74    | 5.0          |
+| PKG-0049        | Zone-71           | 2       | 89    | 6.8          |
+| PKG-0101        | Zone-134          | 2       | 92    | 13.8         |
+| PKG-0073        | Zone-112          | 2       | 87    | 17.1         |
++-----------------+-------------------+---------+-------+--------------+
+Greedy Ratio Heuristic Comparison (Trip 1): Value = 2590 vs DP Optimal = 1817
+
+Multi-Trip Dispatch Allocation Summary:
++---------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------------+-------------+
+| Trip    | Assigned Parcels                                                                                                                                                                                                                                                              | Payload    | Total Value |
++---------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------------+-------------+
+| Trip 1  | PKG-0347 PKG-0330 PKG-0406 PKG-0126 PKG-0134 PKG-0169 PKG-0305 PKG-0156 PKG-0401 PKG-0448 PKG-0294 PKG-0409 PKG-0095 PKG-0337 PKG-0363 PKG-0163 PKG-0210 PKG-0220 PKG-0107 PKG-0254 PKG-0170 PKG-0049 PKG-0101 PKG-0073                                                       | 100/100 kg | 1817        |
+| Trip 2  | PKG-0349 PKG-0267 PKG-0429 PKG-0021 PKG-0136 PKG-0356 PKG-0444 PKG-0400 PKG-0047 PKG-0197 PKG-0064 PKG-0355 PKG-0310 PKG-0155 PKG-0175 PKG-0003 PKG-0405 PKG-0281 PKG-0051 PKG-0008 PKG-0195 PKG-0364 PKG-0159 PKG-0436 PKG-0301 PKG-0358 PKG-0240 PKG-0033 PKG-0121 PKG-0186 | 100/100 kg | 1983        |
+| Trip 3  | PKG-0430 PKG-0216 PKG-0074 PKG-0447 PKG-0346 PKG-0278 PKG-0080 PKG-0205 PKG-0446 PKG-0370 PKG-0396 PKG-0410 PKG-0418 PKG-0394 PKG-0199 PKG-0341 PKG-0402 PKG-0291 PKG-0275 PKG-0050 PKG-0017 PKG-0420                                                                         | 100/100 kg | 1574        |
+| Trip 4  | PKG-0206 PKG-0082 PKG-0245 PKG-0421 PKG-0344 PKG-0256 PKG-0183 PKG-0445 PKG-0295 PKG-0120 PKG-0045 PKG-0125 PKG-0141 PKG-0180 PKG-0132 PKG-0298 PKG-0192 PKG-0297                                                                                                             | 100/100 kg | 1140        |
+| Trip 5  | PKG-0052 PKG-0324 PKG-0374 PKG-0359 PKG-0069 PKG-0319 PKG-0389 PKG-0063 PKG-0157 PKG-0104 PKG-0224 PKG-0380 PKG-0264 PKG-0352 PKG-0189                                                                                                                                        | 100/100 kg | 994         |
+| Trip 6  | PKG-0013 PKG-0007 PKG-0360 PKG-0244 PKG-0108 PKG-0233 PKG-0392 PKG-0015 PKG-0259 PKG-0367 PKG-0158 PKG-0371 PKG-0323 PKG-0258                                                                                                                                                 | 100/100 kg | 882         |
+| Trip 7  | PKG-0407 PKG-0307 PKG-0089 PKG-0316 PKG-0230 PKG-0285 PKG-0422 PKG-0133 PKG-0299 PKG-0055 PKG-0160 PKG-0449 PKG-0144 PKG-0140                                                                                                                                                 | 100/100 kg | 826         |
+| Trip 8  | PKG-0386 PKG-0226 PKG-0311 PKG-0190 PKG-0425 PKG-0181 PKG-0128 PKG-0168 PKG-0362 PKG-0253 PKG-0004 PKG-0300                                                                                                                                                                   | 100/100 kg | 765         |
+| Trip 9  | PKG-0403 PKG-0173 PKG-0416 PKG-0379 PKG-0419 PKG-0040 PKG-0260 PKG-0320 PKG-0435 PKG-0105 PKG-0288 PKG-0247                                                                                                                                                                   | 100/100 kg | 729         |
+| Trip 10 | PKG-0276 PKG-0235 PKG-0438 PKG-0027 PKG-0211 PKG-0139 PKG-0194 PKG-0377 PKG-0251 PKG-0408                                                                                                                                                                                     | 100/100 kg | 697         |
+| Trip 11 | PKG-0112 PKG-0217 PKG-0415 PKG-0018 PKG-0250 PKG-0315 PKG-0042 PKG-0034 PKG-0391 PKG-0019 PKG-0213 PKG-0103                                                                                                                                                                   | 100/100 kg | 669         |
+| Trip 12 | PKG-0232 PKG-0174 PKG-0302 PKG-0329 PKG-0366 PKG-0029 PKG-0369 PKG-0094 PKG-0200 PKG-0056 PKG-0151                                                                                                                                                                            | 100/100 kg | 636         |
+| Trip 13 | PKG-0078 PKG-0306 PKG-0096 PKG-0313 PKG-0350 PKG-0231 PKG-0025 PKG-0177 PKG-0030                                                                                                                                                                                              | 100/100 kg | 602         |
+| Trip 14 | PKG-0354 PKG-0077 PKG-0335 PKG-0229 PKG-0434 PKG-0031 PKG-0257 PKG-0016 PKG-0441                                                                                                                                                                                              | 100/100 kg | 581         |
+| Trip 15 | PKG-0193 PKG-0214 PKG-0252 PKG-0328 PKG-0099 PKG-0097 PKG-0084 PKG-0062 PKG-0010                                                                                                                                                                                              | 100/100 kg | 565         |
+| Trip 16 | PKG-0135 PKG-0428 PKG-0417 PKG-0318 PKG-0249 PKG-0266 PKG-0185                                                                                                                                                                                                                | 100/100 kg | 553         |
+| Trip 17 | PKG-0413 PKG-0345 PKG-0427 PKG-0342 PKG-0038 PKG-0353 PKG-0378                                                                                                                                                                                                                | 100/100 kg | 528         |
+| Trip 18 | PKG-0035 PKG-0123 PKG-0076 PKG-0020 PKG-0303 PKG-0348 PKG-0209 PKG-0238 PKG-0317 PKG-0296                                                                                                                                                                                     | 100/100 kg | 517         |
+| Trip 19 | PKG-0292 PKG-0166 PKG-0239 PKG-0262 PKG-0437 PKG-0222 PKG-0277 PKG-0131                                                                                                                                                                                                       | 100/100 kg | 502         |
+| Trip 20 | PKG-0383 PKG-0218 PKG-0219 PKG-0395 PKG-0308 PKG-0442 PKG-0070 PKG-0023 PKG-0138                                                                                                                                                                                              | 100/100 kg | 482         |
+| Trip 21 | PKG-0146 PKG-0397 PKG-0283 PKG-0450 PKG-0241 PKG-0399 PKG-0057 PKG-0431                                                                                                                                                                                                       | 100/100 kg | 470         |
+| Trip 22 | PKG-0145 PKG-0208 PKG-0365 PKG-0143 PKG-0100 PKG-0382 PKG-0130 PKG-0110 PKG-0212                                                                                                                                                                                              | 100/100 kg | 461         |
+| Trip 23 | PKG-0137 PKG-0106 PKG-0002 PKG-0083 PKG-0265 PKG-0387 PKG-0304 PKG-0228 PKG-0286                                                                                                                                                                                              | 100/100 kg | 440         |
+| Trip 24 | PKG-0263 PKG-0411 PKG-0385 PKG-0440 PKG-0269 PKG-0113 PKG-0092 PKG-0248                                                                                                                                                                                                       | 100/100 kg | 424         |
+| Trip 25 | PKG-0044 PKG-0334 PKG-0122 PKG-0414 PKG-0127 PKG-0171 PKG-0149 PKG-0164 PKG-0433 PKG-0198                                                                                                                                                                                     | 100/100 kg | 408         |
+| Trip 26 | PKG-0093 PKG-0333 PKG-0293 PKG-0404 PKG-0043 PKG-0339 PKG-0090 PKG-0142 PKG-0368                                                                                                                                                                                              | 100/100 kg | 397         |
+| Trip 27 | PKG-0115 PKG-0014 PKG-0191 PKG-0091 PKG-0114 PKG-0439 PKG-0154 PKG-0071                                                                                                                                                                                                       | 100/100 kg | 377         |
+| Trip 28 | PKG-0124 PKG-0207 PKG-0201 PKG-0053 PKG-0176 PKG-0178 PKG-0375 PKG-0081 PKG-0384 PKG-0282                                                                                                                                                                                     | 100/100 kg | 361         |
+| Trip 29 | PKG-0109 PKG-0022 PKG-0237 PKG-0172 PKG-0041 PKG-0072 PKG-0221 PKG-0361                                                                                                                                                                                                       | 100/100 kg | 351         |
+| Trip 30 | PKG-0087 PKG-0079 PKG-0046 PKG-0424 PKG-0058 PKG-0287 PKG-0060 PKG-0085 PKG-0332 PKG-0196                                                                                                                                                                                     | 100/100 kg | 342         |
+| Trip 31 | PKG-0028 PKG-0321 PKG-0272 PKG-0102 PKG-0204 PKG-0290 PKG-0432 PKG-0162                                                                                                                                                                                                       | 100/100 kg | 321         |
+| Trip 32 | PKG-0118 PKG-0088 PKG-0426 PKG-0312 PKG-0261 PKG-0273 PKG-0376                                                                                                                                                                                                                | 100/100 kg | 304         |
+| Trip 33 | PKG-0443 PKG-0011 PKG-0340 PKG-0225 PKG-0412 PKG-0066 PKG-0117 PKG-0001                                                                                                                                                                                                       | 100/100 kg | 284         |
+| Trip 34 | PKG-0325 PKG-0274 PKG-0314 PKG-0284 PKG-0373 PKG-0255 PKG-0309 PKG-0067 PKG-0024                                                                                                                                                                                              | 100/100 kg | 269         |
+| Trip 35 | PKG-0215 PKG-0268 PKG-0037 PKG-0236 PKG-0161 PKG-0351                                                                                                                                                                                                                         | 100/100 kg | 259         |
+| Trip 36 | PKG-0098 PKG-0032 PKG-0148 PKG-0327 PKG-0203 PKG-0026 PKG-0065                                                                                                                                                                                                                | 100/100 kg | 253         |
+| Trip 37 | PKG-0129 PKG-0326 PKG-0188 PKG-0390 PKG-0223 PKG-0119 PKG-0116 PKG-0179                                                                                                                                                                                                       | 100/100 kg | 243         |
+| Trip 38 | PKG-0075 PKG-0271 PKG-0165 PKG-0423 PKG-0331 PKG-0202 PKG-0005                                                                                                                                                                                                                | 99/100 kg  | 230         |
+| Trip 39 | PKG-0388 PKG-0167 PKG-0280 PKG-0322 PKG-0336 PKG-0152 PKG-0036 PKG-0147 PKG-0039                                                                                                                                                                                              | 100/100 kg | 195         |
+| Trip 40 | PKG-0343 PKG-0357 PKG-0111 PKG-0187 PKG-0338 PKG-0054 PKG-0184 PKG-0059                                                                                                                                                                                                       | 100/100 kg | 177         |
+| Trip 41 | PKG-0234 PKG-0068 PKG-0006 PKG-0246 PKG-0242 PKG-0227 PKG-0012                                                                                                                                                                                                                | 100/100 kg | 157         |
+| Trip 42 | PKG-0398 PKG-0372 PKG-0086 PKG-0048 PKG-0393 PKG-0381 PKG-0150                                                                                                                                                                                                                | 100/100 kg | 139         |
+| Trip 43 | PKG-0279 PKG-0061 PKG-0289 PKG-0009 PKG-0270 PKG-0182                                                                                                                                                                                                                         | 100/100 kg | 110         |
+| Trip 44 | PKG-0153 PKG-0243                                                                                                                                                                                                                                                             | 30/100 kg  | 31          |
++---------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------------+-------------+
+
+================================================================================
+PHASE 3 — SHORTEST-PATH GRAPH PROCESSING & ROUTE ORDERING
+================================================================================
+
+--- Trip 1 Route Trace (Stops: [4, 6, 23, 32, 40, 47, 64, 66, 71, 74, 76, 84, 104, 112, 123, 128, 134, 142, 143, 154, 163, 166, 172]) ---
+Nearest-Neighbor Sequence : [0, 172, 112, 142, 128, 47, 76, 134, 6, 163, 66, 74, 84, 166, 143, 40, 32, 4, 154, 64, 71, 104, 23, 123, 0]
+Named Stop Sequence       : Central Hub -> Zone-172 -> Zone-112 -> Zone-142 -> Zone-128 -> Zone-47 -> Zone-76 -> Zone-134 -> Zone-6 -> Zone-163 -> Zone-66 -> Zone-74 -> Zone-84 -> Zone-166 -> Zone-143 -> Zone-40 -> Zone-32 -> Zone-4 -> Zone-154 -> Zone-64 -> Zone-71 -> Zone-104 -> Zone-23 -> Zone-123 -> Central Hub
+Expanded Road Traversal   : [0, 172, 0, 18, 112, 142, 18, 0, 128, 47, 25, 76, 159, 134, 157, 6, 147, 167, 109, 163, 35, 66, 49, 31, 10, 74, 10, 144, 135, 84, 113, 173, 137, 166, 19, 73, 175, 144, 10, 99, 54, 59, 143, 48, 138, 40, 122, 32, 17, 4, 154, 177, 114, 3, 68, 77, 64, 77, 129, 43, 170, 71, 170, 155, 104, 133, 141, 131, 23, 131, 141, 133, 104, 117, 55, 161, 97, 38, 36, 123, 103, 0]
+NN Route Distance         : 226.30 km
+2-Opt Refined Distance    : 213.10 km
++----------+-------------+-------------+----------+------------+
+| Parcel   | Destination | Arrival ETA | Deadline | SLA Status |
++----------+-------------+-------------+----------+------------+
+| PKG-0347 | Zone-172    | 00h:02m     | 1.5h     | ON TIME    |
+| PKG-0330 | Zone-142    | 00h:25m     | 1.6h     | ON TIME    |
+| PKG-0406 | Zone-64     | 06h:03m     | 1.6h     | DELAYED    |
+| PKG-0126 | Zone-23     | 07h:24m     | 1.9h     | DELAYED    |
+| PKG-0134 | Zone-40     | 04h:52m     | 2.3h     | DELAYED    |
+| PKG-0169 | Zone-84     | 02h:59m     | 2.3h     | DELAYED    |
+| PKG-0305 | Zone-32     | 05h:08m     | 2.3h     | DELAYED    |
+| PKG-0156 | Zone-6      | 01h:48m     | 2.4h     | ON TIME    |
+| PKG-0401 | Zone-104    | 06h:46m     | 2.7h     | DELAYED    |
+| PKG-0448 | Zone-47     | 00h:57m     | 2.8h     | ON TIME    |
+| PKG-0294 | Zone-74     | 02h:41m     | 2.9h     | ON TIME    |
+| PKG-0409 | Zone-76     | 01h:15m     | 3.1h     | ON TIME    |
+| PKG-0095 | Zone-166    | 03h:24m     | 3.4h     | DELAYED    |
+| PKG-0337 | Zone-128    | 00h:49m     | 3.8h     | ON TIME    |
+| PKG-0363 | Zone-4      | 05h:26m     | 4.0h     | DELAYED    |
+| PKG-0163 | Zone-123    | 08h:36m     | 4.3h     | DELAYED    |
+| PKG-0210 | Zone-154    | 05h:34m     | 4.4h     | DELAYED    |
+| PKG-0220 | Zone-154    | 05h:34m     | 4.5h     | DELAYED    |
+| PKG-0107 | Zone-163    | 02h:08m     | 4.7h     | ON TIME    |
+| PKG-0254 | Zone-66     | 02h:20m     | 4.9h     | ON TIME    |
+| PKG-0170 | Zone-143    | 04h:33m     | 5.0h     | ON TIME    |
+| PKG-0049 | Zone-71     | 06h:27m     | 6.8h     | ON TIME    |
+| PKG-0101 | Zone-134    | 01h:34m     | 13.8h    | ON TIME    |
+| PKG-0073 | Zone-112    | 00h:14m     | 17.1h    | ON TIME    |
++----------+-------------+-------------+----------+------------+
+Shift Window: Depart 00h:00m | Return to Hub 08h:59m
+
+--- Trip 2 Route Trace (Stops: [10, 15, 28, 29, 34, 39, 44, 48, 58, 84, 85, 89, 93, 103, 111, 121, 123, 134, 136, 142, 147, 151, 152, 154, 177, 178]) ---
+Nearest-Neighbor Sequence : [0, 93, 142, 103, 123, 111, 85, 44, 29, 58, 121, 28, 152, 136, 177, 154, 34, 39, 151, 48, 10, 84, 134, 178, 147, 15, 89, 0]
+Named Stop Sequence       : Central Hub -> Zone-93 -> Zone-142 -> Zone-103 -> Zone-123 -> Zone-111 -> Zone-85 -> Zone-44 -> Zone-29 -> Zone-58 -> Zone-121 -> Zone-28 -> Zone-152 -> Zone-136 -> Zone-177 -> Zone-154 -> Zone-34 -> Zone-39 -> Zone-151 -> Zone-48 -> Zone-10 -> Zone-84 -> Zone-134 -> Zone-178 -> Zone-147 -> Zone-15 -> Zone-89 -> Central Hub
+Expanded Road Traversal   : [0, 93, 0, 18, 142, 18, 0, 103, 123, 111, 85, 14, 44, 29, 14, 36, 38, 97, 161, 55, 117, 104, 155, 58, 155, 170, 121, 9, 70, 80, 28, 41, 152, 33, 125, 52, 45, 115, 136, 115, 177, 154, 177, 120, 83, 34, 39, 151, 39, 120, 122, 40, 138, 48, 59, 54, 99, 10, 144, 135, 84, 113, 173, 56, 134, 157, 6, 178, 6, 147, 167, 109, 35, 66, 49, 31, 10, 99, 62, 102, 15, 89, 102, 62, 99, 10, 31, 49, 66, 35, 109, 167, 106, 0]
+NN Route Distance         : 251.40 km
+2-Opt Refined Distance    : 217.80 km
++----------+-------------+-------------+----------+------------+
+| Parcel   | Destination | Arrival ETA | Deadline | SLA Status |
++----------+-------------+-------------+----------+------------+
+| PKG-0349 | Zone-103    | 10h:05m     | 5.1h     | DELAYED    |
+| PKG-0267 | Zone-123    | 10h:12m     | 5.2h     | DELAYED    |
+| PKG-0429 | Zone-111    | 10h:25m     | 6.0h     | DELAYED    |
+| PKG-0021 | Zone-48     | 15h:03m     | 6.2h     | DELAYED    |
+| PKG-0136 | Zone-178    | 16h:47m     | 6.4h     | DELAYED    |
+| PKG-0356 | Zone-84     | 16h:07m     | 6.5h     | DELAYED    |
+| PKG-0444 | Zone-58     | 11h:48m     | 6.7h     | DELAYED    |
+| PKG-0400 | Zone-39     | 14h:19m     | 6.8h     | DELAYED    |
+| PKG-0047 | Zone-134    | 16h:28m     | 6.9h     | DELAYED    |
+| PKG-0197 | Zone-177    | 13h:41m     | 7.6h     | DELAYED    |
+| PKG-0064 | Zone-151    | 14h:29m     | 8.0h     | DELAYED    |
+| PKG-0355 | Zone-44     | 10h:50m     | 8.0h     | DELAYED    |
+| PKG-0310 | Zone-84     | 16h:07m     | 8.9h     | DELAYED    |
+| PKG-0155 | Zone-48     | 15h:03m     | 9.1h     | DELAYED    |
+| PKG-0175 | Zone-15     | 17h:55m     | 9.3h     | DELAYED    |
+| PKG-0003 | Zone-136    | 13h:26m     | 9.6h     | DELAYED    |
+| PKG-0405 | Zone-34     | 14h:11m     | 9.6h     | DELAYED    |
+| PKG-0281 | Zone-85     | 10h:35m     | 9.8h     | DELAYED    |
+| PKG-0051 | Zone-10     | 15h:51m     | 9.9h     | DELAYED    |
+| PKG-0008 | Zone-93     | 09h:15m     | 10.1h    | ON TIME    |
+| PKG-0195 | Zone-121    | 12h:12m     | 10.3h    | DELAYED    |
+| PKG-0364 | Zone-84     | 16h:07m     | 10.7h    | DELAYED    |
+| PKG-0159 | Zone-177    | 13h:41m     | 11.0h    | DELAYED    |
+| PKG-0436 | Zone-28     | 12h:33m     | 11.4h    | DELAYED    |
+| PKG-0301 | Zone-154    | 13h:48m     | 11.5h    | DELAYED    |
+| PKG-0358 | Zone-142    | 09h:35m     | 11.8h    | ON TIME    |
+| PKG-0240 | Zone-152    | 12h:52m     | 13.0h    | ON TIME    |
+| PKG-0033 | Zone-89     | 18h:04m     | 13.0h    | DELAYED    |
+| PKG-0121 | Zone-147    | 17h:04m     | 13.5h    | DELAYED    |
+| PKG-0186 | Zone-29     | 10h:57m     | 13.8h    | ON TIME    |
++----------+-------------+-------------+----------+------------+
+Shift Window: Depart 09h:09m | Return to Hub 19h:11m
+
+... (42 additional trips summarized below)
+
+================================================================================
+FINAL DISPATCH EXECUTION SUMMARY
+================================================================================
+Scenario Name       : metro_large_grid
+Parcels Dispatched  : 450 / 450
+Total Trips Needed  : 44
+Cumulative Distance : 6776.80 km
+Missed Deadlines    : 433
+Shift Completion    : 255h:12m
+
+Stage-Wise Runtime Breakdown:
++----------------+----------------+-------+
+| Pipeline Stage | Execution Time | Share |
++----------------+----------------+-------+
+| SORTING        | 3.2915 ms      | 0.9%  |
+| KNAPSACK       | 197.4839 ms    | 56.7% |
+| DIJKSTRA       | 144.3176 ms    | 41.5% |
+| TSP            | 2.9052 ms      | 0.8%  |
++----------------+----------------+-------+

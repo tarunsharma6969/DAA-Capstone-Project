@@ -1,0 +1,158 @@
+
+================================================================================
+PHASE 1 — COURIER PROBLEM DESIGN & SYSTEM ARCHITECTURE
+================================================================================
+Scenario         : gurugram_hub_small
+Central Hub      : Node 0 (KRMU Sohna Rd Hub)
+Road Network     : 11 intersections, 16 weighted roads (km) | Connected=True
+Parcel Manifest  : 15 parcels (Total Cargo Weight = 164 kg)
+Vehicle Specs    : Capacity = 40 kg | Speed = 32 km/h | Stop Dwell = 5 min | Hub Reload = 10 min
+
+End-to-End Algorithmic Pipeline:
+  Manifest -> [Merge Sort: Deadline & Tier] -> [0/1 Knapsack DP: Optimal Van Load]
+           -> [Dijkstra Min-Heap: Shortest Paths] -> [Nearest-Neighbor TSP + 2-Opt: Route]
+
+================================================================================
+PHASE 2 — PARCEL PRIORITIZATION & OPTIMAL BOX FILLING
+================================================================================
+Step 2A: Prioritized Manifest (Merge Sort: Deadline ASC, Tier DESC, Value DESC)
++-----------+-------------------------------+---------+-------+--------------+------+
+| Parcel ID | Destination                   | Wt (kg) | Value | Deadline (h) | Tier |
++-----------+-------------------------------+---------+-------+--------------+------+
+| P01       | 5 (HUDA City Centre)          | 8       | 55    | 2.0          | 5    |
+| P02       | 8 (DLF Cyber City)            | 10      | 60    | 2.5          | 5    |
+| P03       | 7 (IFFCO Chowk)               | 5       | 45    | 3.0          | 4    |
+| P07       | 9 (Udyog Vihar Ph-4)          | 6       | 50    | 3.5          | 4    |
+| P04       | 10 (Sector 29 Leisure Valley) | 7       | 42    | 3.5          | 4    |
+| P05       | 3 (Rajiv Chowk)               | 11      | 38    | 4.0          | 3    |
+| P06       | 2 (Subhash Chowk)             | 4       | 28    | 4.5          | 3    |
+| P13       | 9 (Udyog Vihar Ph-4)          | 8       | 46    | 5.0          | 4    |
+| P08       | 1 (Badshahpur Chowk)          | 6       | 22    | 5.5          | 2    |
+| P11       | 7 (IFFCO Chowk)               | 4       | 24    | 6.0          | 3    |
+| P09       | 6 (Sector 14)                 | 9       | 32    | 6.5          | 3    |
+| P10       | 4 (Sector 56 Market)          | 12      | 36    | 7.0          | 2    |
+| P12       | 5 (HUDA City Centre)          | 14      | 40    | 8.5          | 2    |
+| P14       | 3 (Rajiv Chowk)               | 5       | 18    | 10.0         | 1    |
+| P15       | 4 (Sector 56 Market)          | 55      | 15    | 18.0         | 1    |
++-----------+-------------------------------+---------+-------+--------------+------+
+
+[Constraint Check] Excluded Oversized Parcels (> 40 kg): P15 (55 kg)
+
+0/1 Knapsack DP Table (columns sampled every 5 kg):
+Parcel (w,v)        0    5   10   15   20   25   30   35   40
+-------------------------------------------------------------
+(empty)             0    0    0    0    0    0    0    0    0
+P01 (8,55)          0    0  220  220  220  220  220  220  220
+P02 (10,60)         0    0  240  240  460  460  460  460  460
+P03 (5,45)          0  180  240  420  460  640  640  640  640
+P07 (6,50)          0  180  240  420  600  660  840  840  840
+P04 (7,42)          0  180  240  420  600  660  840  840 1008
+P05 (11,38)         0  180  240  420  600  660  840  840 1008
+P06 (4,28)          0  180  312  492  600  732  880  952 1120
+P13 (8,46)          0  180  312  492  600  732  880  952 1120
+P08 (6,22)          0  180  312  492  600  732  880  952 1120
+P11 (4,24)          0  180  312  492  600  732  880  952 1120
+P09 (9,32)          0  180  312  492  600  732  880  952 1120
+P10 (12,36)         0  180  312  492  600  732  880  952 1120
+P12 (14,40)         0  180  312  492  600  732  880  952 1120
+P14 (5,18)          0  180  312  492  600  732  880  952 1120
+
+Step 2B: Trip 1 Optimal Packing Plan (Load: 40/40 kg | Priority Value: 280)
++-----------------+--------------------------+---------+-------+--------------+
+| Selected Parcel | Customer Location        | Wt (kg) | Value | Deadline (h) |
++-----------------+--------------------------+---------+-------+--------------+
+| P01             | HUDA City Centre         | 8       | 55    | 2.0          |
+| P02             | DLF Cyber City           | 10      | 60    | 2.5          |
+| P03             | IFFCO Chowk              | 5       | 45    | 3.0          |
+| P07             | Udyog Vihar Ph-4         | 6       | 50    | 3.5          |
+| P04             | Sector 29 Leisure Valley | 7       | 42    | 3.5          |
+| P06             | Subhash Chowk            | 4       | 28    | 4.5          |
++-----------------+--------------------------+---------+-------+--------------+
+Greedy Ratio Heuristic Comparison (Trip 1): Value = 280 vs DP Optimal = 280
+Exhaustive Brute-Force Verification (2^14 subsets): Optimal Value = 280 [MATCH]
+
+Multi-Trip Dispatch Allocation Summary:
++--------+-------------------------+----------+-------------+
+| Trip   | Assigned Parcels        | Payload  | Total Value |
++--------+-------------------------+----------+-------------+
+| Trip 1 | P01 P02 P03 P07 P04 P06 | 40/40 kg | 280         |
+| Trip 2 | P05 P13 P08 P11 P09     | 38/40 kg | 162         |
+| Trip 3 | P10 P12 P14             | 31/40 kg | 94          |
++--------+-------------------------+----------+-------------+
+
+================================================================================
+PHASE 3 — SHORTEST-PATH GRAPH PROCESSING & ROUTE ORDERING
+================================================================================
+
+--- Trip 1 Route Trace (Stops: [2, 5, 7, 8, 9, 10]) ---
+Nearest-Neighbor Sequence : [0, 2, 5, 7, 9, 8, 10, 0]
+Named Stop Sequence       : KRMU Sohna Rd Hub -> Subhash Chowk -> HUDA City Centre -> IFFCO Chowk -> Udyog Vihar Ph-4 -> DLF Cyber City -> Sector 29 Leisure Valley -> KRMU Sohna Rd Hub
+Expanded Road Traversal   : [0, 1, 2, 3, 5, 7, 9, 8, 9, 10, 6, 1, 0]
+NN Route Distance         : 76.50 km
+2-Opt Refined Distance    : 75.70 km
+Held-Karp Exact Optimum   : 70.90 km (NN Approximation Ratio = 1.079x)
++--------+--------------------------+-------------+----------+------------+
+| Parcel | Destination              | Arrival ETA | Deadline | SLA Status |
++--------+--------------------------+-------------+----------+------------+
+| P01    | HUDA City Centre         | 00h:42m     | 2.0h     | ON TIME    |
+| P02    | DLF Cyber City           | 01h:28m     | 2.5h     | ON TIME    |
+| P03    | IFFCO Chowk              | 00h:55m     | 3.0h     | ON TIME    |
+| P07    | Udyog Vihar Ph-4         | 01h:11m     | 3.5h     | ON TIME    |
+| P04    | Sector 29 Leisure Valley | 02h:01m     | 3.5h     | ON TIME    |
+| P06    | Subhash Chowk            | 00h:19m     | 4.5h     | ON TIME    |
++--------+--------------------------+-------------+----------+------------+
+Shift Window: Depart 00h:00m | Return to Hub 02h:53m
+
+--- Trip 2 Route Trace (Stops: [1, 3, 6, 7, 9]) ---
+Nearest-Neighbor Sequence : [0, 1, 3, 6, 9, 7, 0]
+Named Stop Sequence       : KRMU Sohna Rd Hub -> Badshahpur Chowk -> Rajiv Chowk -> Sector 14 -> Udyog Vihar Ph-4 -> IFFCO Chowk -> KRMU Sohna Rd Hub
+Expanded Road Traversal   : [0, 1, 2, 3, 6, 10, 9, 7, 5, 3, 2, 1, 0]
+NN Route Distance         : 65.10 km
+2-Opt Refined Distance    : 63.30 km
+Held-Karp Exact Optimum   : 63.30 km (NN Approximation Ratio = 1.028x)
++--------+------------------+-------------+----------+------------+
+| Parcel | Destination      | Arrival ETA | Deadline | SLA Status |
++--------+------------------+-------------+----------+------------+
+| P05    | Rajiv Chowk      | 03h:37m     | 4.0h     | ON TIME    |
+| P13    | Udyog Vihar Ph-4 | 04h:25m     | 5.0h     | ON TIME    |
+| P08    | Badshahpur Chowk | 03h:14m     | 5.5h     | ON TIME    |
+| P11    | IFFCO Chowk      | 04h:41m     | 6.0h     | ON TIME    |
+| P09    | Sector 14        | 03h:53m     | 6.5h     | ON TIME    |
++--------+------------------+-------------+----------+------------+
+Shift Window: Depart 03h:03m | Return to Hub 05h:30m
+
+--- Trip 3 Route Trace (Stops: [3, 4, 5]) ---
+Nearest-Neighbor Sequence : [0, 3, 5, 4, 0]
+Named Stop Sequence       : KRMU Sohna Rd Hub -> Rajiv Chowk -> HUDA City Centre -> Sector 56 Market -> KRMU Sohna Rd Hub
+Expanded Road Traversal   : [0, 1, 2, 3, 5, 4, 2, 1, 0]
+NN Route Distance         : 45.40 km
+2-Opt Refined Distance    : 45.40 km
+Held-Karp Exact Optimum   : 45.40 km (NN Approximation Ratio = 1.000x)
++--------+------------------+-------------+----------+------------+
+| Parcel | Destination      | Arrival ETA | Deadline | SLA Status |
++--------+------------------+-------------+----------+------------+
+| P10    | Sector 56 Market | 06h:42m     | 7.0h     | ON TIME    |
+| P12    | HUDA City Centre | 06h:22m     | 8.5h     | ON TIME    |
+| P14    | Rajiv Chowk      | 06h:09m     | 10.0h    | ON TIME    |
++--------+------------------+-------------+----------+------------+
+Shift Window: Depart 05h:40m | Return to Hub 07h:21m
+
+================================================================================
+FINAL DISPATCH EXECUTION SUMMARY
+================================================================================
+Scenario Name       : gurugram_hub_small
+Parcels Dispatched  : 14 / 15
+Total Trips Needed  : 3
+Cumulative Distance : 187.00 km
+Missed Deadlines    : 0
+Shift Completion    : 07h:21m
+
+Stage-Wise Runtime Breakdown:
++----------------+----------------+-------+
+| Pipeline Stage | Execution Time | Share |
++----------------+----------------+-------+
+| SORTING        | 0.0742 ms      | 7.8%  |
+| KNAPSACK       | 0.3785 ms      | 40.0% |
+| DIJKSTRA       | 0.4224 ms      | 44.6% |
+| TSP            | 0.0715 ms      | 7.5%  |
++----------------+----------------+-------+

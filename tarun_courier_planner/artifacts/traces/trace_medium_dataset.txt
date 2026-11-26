@@ -1,0 +1,145 @@
+
+================================================================================
+PHASE 1 — COURIER PROBLEM DESIGN & SYSTEM ARCHITECTURE
+================================================================================
+Scenario         : ncr_medium_grid
+Central Hub      : Node 0 (Central Hub)
+Road Network     : 35 intersections, 62 weighted roads (km) | Connected=True
+Parcel Manifest  : 75 parcels (Total Cargo Weight = 673 kg)
+Vehicle Specs    : Capacity = 60 kg | Speed = 32 km/h | Stop Dwell = 5 min | Hub Reload = 10 min
+
+End-to-End Algorithmic Pipeline:
+  Manifest -> [Merge Sort: Deadline & Tier] -> [0/1 Knapsack DP: Optimal Van Load]
+           -> [Dijkstra Min-Heap: Shortest Paths] -> [Nearest-Neighbor TSP + 2-Opt: Route]
+
+================================================================================
+PHASE 2 — PARCEL PRIORITIZATION & OPTIMAL BOX FILLING
+================================================================================
+Step 2A: Prioritized Manifest (Merge Sort: Deadline ASC, Tier DESC, Value DESC)
++-----------+--------------+---------+-------+--------------+------+
+| Parcel ID | Destination  | Wt (kg) | Value | Deadline (h) | Tier |
++-----------+--------------+---------+-------+--------------+------+
+| PKG-0057  | 30 (Zone-30) | 12      | 24    | 1.7          | 5    |
+| PKG-0065  | 6 (Zone-6)   | 15      | 50    | 2.2          | 3    |
+| PKG-0050  | 4 (Zone-4)   | 12      | 22    | 2.3          | 4    |
+| PKG-0009  | 24 (Zone-24) | 8       | 23    | 2.3          | 2    |
+| PKG-0051  | 33 (Zone-33) | 18      | 35    | 2.4          | 5    |
+| PKG-0015  | 21 (Zone-21) | 14      | 49    | 2.6          | 5    |
+| PKG-0067  | 28 (Zone-28) | 2       | 29    | 2.7          | 2    |
+| PKG-0008  | 30 (Zone-30) | 5       | 63    | 2.8          | 3    |
+| PKG-0019  | 9 (Zone-9)   | 18      | 78    | 3.0          | 1    |
+| PKG-0006  | 14 (Zone-14) | 12      | 28    | 3.0          | 1    |
++-----------+--------------+---------+-------+--------------+------+
+... (65 additional parcels omitted for brevity)
+
+Step 2B: Trip 1 Optimal Packing Plan (Load: 60/60 kg | Priority Value: 970)
++-----------------+-------------------+---------+-------+--------------+
+| Selected Parcel | Customer Location | Wt (kg) | Value | Deadline (h) |
++-----------------+-------------------+---------+-------+--------------+
+| PKG-0067        | Zone-28           | 2       | 29    | 2.7          |
+| PKG-0008        | Zone-30           | 5       | 63    | 2.8          |
+| PKG-0023        | Zone-8            | 10      | 58    | 3.3          |
+| PKG-0056        | Zone-16           | 10      | 65    | 3.7          |
+| PKG-0020        | Zone-8            | 6       | 95    | 4.1          |
+| PKG-0045        | Zone-1            | 4       | 45    | 4.2          |
+| PKG-0058        | Zone-7            | 4       | 83    | 5.0          |
+| PKG-0074        | Zone-25           | 3       | 75    | 5.2          |
+| PKG-0001        | Zone-8            | 2       | 50    | 5.5          |
+| PKG-0047        | Zone-25           | 2       | 64    | 5.9          |
+| PKG-0061        | Zone-34           | 2       | 85    | 6.4          |
+| PKG-0027        | Zone-34           | 2       | 91    | 6.8          |
+| PKG-0002        | Zone-7            | 4       | 90    | 8.5          |
+| PKG-0029        | Zone-6            | 4       | 77    | 15.0         |
++-----------------+-------------------+---------+-------+--------------+
+Greedy Ratio Heuristic Comparison (Trip 1): Value = 1189 vs DP Optimal = 970
+
+Multi-Trip Dispatch Allocation Summary:
++---------+-------------------------------------------------------------------------------------------------------------------------------+----------+-------------+
+| Trip    | Assigned Parcels                                                                                                              | Payload  | Total Value |
++---------+-------------------------------------------------------------------------------------------------------------------------------+----------+-------------+
+| Trip 1  | PKG-0067 PKG-0008 PKG-0023 PKG-0056 PKG-0020 PKG-0045 PKG-0058 PKG-0074 PKG-0001 PKG-0047 PKG-0061 PKG-0027 PKG-0002 PKG-0029 | 60/60 kg | 970         |
+| Trip 2  | PKG-0053 PKG-0007 PKG-0005 PKG-0069 PKG-0013 PKG-0016 PKG-0043 PKG-0064                                                       | 60/60 kg | 583         |
+| Trip 3  | PKG-0049 PKG-0018 PKG-0068 PKG-0054 PKG-0039 PKG-0070 PKG-0035 PKG-0041 PKG-0072                                              | 60/60 kg | 498         |
+| Trip 4  | PKG-0060 PKG-0022 PKG-0010 PKG-0071 PKG-0046 PKG-0025 PKG-0030 PKG-0032                                                       | 59/60 kg | 531         |
+| Trip 5  | PKG-0031 PKG-0003 PKG-0063 PKG-0048 PKG-0037                                                                                  | 60/60 kg | 323         |
+| Trip 6  | PKG-0019 PKG-0073 PKG-0021 PKG-0036 PKG-0040                                                                                  | 60/60 kg | 283         |
+| Trip 7  | PKG-0033 PKG-0055 PKG-0028 PKG-0026 PKG-0042                                                                                  | 59/60 kg | 247         |
+| Trip 8  | PKG-0065 PKG-0015 PKG-0011 PKG-0044 PKG-0066                                                                                  | 60/60 kg | 216         |
+| Trip 9  | PKG-0075 PKG-0017 PKG-0004 PKG-0052 PKG-0038                                                                                  | 60/60 kg | 188         |
+| Trip 10 | PKG-0057 PKG-0009 PKG-0051 PKG-0006 PKG-0062                                                                                  | 60/60 kg | 139         |
+| Trip 11 | PKG-0050 PKG-0014 PKG-0034 PKG-0012 PKG-0059                                                                                  | 59/60 kg | 108         |
+| Trip 12 | PKG-0024                                                                                                                      | 16/60 kg | 15          |
++---------+-------------------------------------------------------------------------------------------------------------------------------+----------+-------------+
+
+================================================================================
+PHASE 3 — SHORTEST-PATH GRAPH PROCESSING & ROUTE ORDERING
+================================================================================
+
+--- Trip 1 Route Trace (Stops: [1, 6, 7, 8, 16, 25, 28, 30, 34]) ---
+Nearest-Neighbor Sequence : [0, 25, 34, 1, 8, 28, 16, 7, 30, 6, 0]
+Named Stop Sequence       : Central Hub -> Zone-25 -> Zone-34 -> Zone-1 -> Zone-8 -> Zone-28 -> Zone-16 -> Zone-7 -> Zone-30 -> Zone-6 -> Central Hub
+Expanded Road Traversal   : [0, 4, 11, 25, 34, 1, 21, 29, 5, 8, 28, 26, 16, 31, 27, 7, 2, 10, 30, 10, 2, 31, 17, 6, 13, 33, 4, 0]
+NN Route Distance         : 155.00 km
+2-Opt Refined Distance    : 130.90 km
++----------+-------------+-------------+----------+------------+
+| Parcel   | Destination | Arrival ETA | Deadline | SLA Status |
++----------+-------------+-------------+----------+------------+
+| PKG-0067 | Zone-28     | 01h:35m     | 2.7h     | ON TIME    |
+| PKG-0008 | Zone-30     | 03h:25m     | 2.8h     | DELAYED    |
+| PKG-0023 | Zone-8      | 01h:20m     | 3.3h     | ON TIME    |
+| PKG-0056 | Zone-16     | 02h:13m     | 3.7h     | ON TIME    |
+| PKG-0020 | Zone-8      | 01h:20m     | 4.1h     | ON TIME    |
+| PKG-0045 | Zone-1      | 00h:48m     | 4.2h     | ON TIME    |
+| PKG-0058 | Zone-7      | 02h:50m     | 5.0h     | ON TIME    |
+| PKG-0074 | Zone-25     | 00h:28m     | 5.2h     | ON TIME    |
+| PKG-0001 | Zone-8      | 01h:20m     | 5.5h     | ON TIME    |
+| PKG-0047 | Zone-25     | 00h:28m     | 5.9h     | ON TIME    |
+| PKG-0061 | Zone-34     | 00h:39m     | 6.4h     | ON TIME    |
+| PKG-0027 | Zone-34     | 00h:39m     | 6.8h     | ON TIME    |
+| PKG-0002 | Zone-7      | 02h:50m     | 8.5h     | ON TIME    |
+| PKG-0029 | Zone-6      | 04h:45m     | 15.0h    | ON TIME    |
++----------+-------------+-------------+----------+------------+
+Shift Window: Depart 00h:00m | Return to Hub 05h:36m
+
+--- Trip 2 Route Trace (Stops: [1, 9, 14, 16, 21, 23, 26, 28]) ---
+Nearest-Neighbor Sequence : [0, 9, 1, 21, 23, 28, 26, 16, 14, 0]
+Named Stop Sequence       : Central Hub -> Zone-9 -> Zone-1 -> Zone-21 -> Zone-23 -> Zone-28 -> Zone-26 -> Zone-16 -> Zone-14 -> Central Hub
+Expanded Road Traversal   : [0, 20, 9, 20, 0, 4, 11, 1, 21, 29, 23, 29, 5, 28, 26, 16, 2, 10, 14, 12, 3, 20, 0]
+NN Route Distance         : 122.30 km
+2-Opt Refined Distance    : 117.70 km
+Held-Karp Exact Optimum   : 117.70 km (NN Approximation Ratio = 1.039x)
++----------+-------------+-------------+----------+------------+
+| Parcel   | Destination | Arrival ETA | Deadline | SLA Status |
++----------+-------------+-------------+----------+------------+
+| PKG-0053 | Zone-26     | 08h:13m     | 5.6h     | DELAYED    |
+| PKG-0007 | Zone-23     | 07h:17m     | 5.9h     | DELAYED    |
+| PKG-0005 | Zone-1      | 06h:45m     | 7.1h     | ON TIME    |
+| PKG-0069 | Zone-9      | 05h:57m     | 7.5h     | ON TIME    |
+| PKG-0013 | Zone-16     | 08h:37m     | 7.8h     | DELAYED    |
+| PKG-0016 | Zone-21     | 06h:55m     | 8.0h     | ON TIME    |
+| PKG-0043 | Zone-28     | 07h:54m     | 9.1h     | ON TIME    |
+| PKG-0064 | Zone-14     | 09h:18m     | 9.6h     | ON TIME    |
++----------+-------------+-------------+----------+------------+
+Shift Window: Depart 05h:46m | Return to Hub 10h:15m
+
+... (10 additional trips summarized below)
+
+================================================================================
+FINAL DISPATCH EXECUTION SUMMARY
+================================================================================
+Scenario Name       : ncr_medium_grid
+Parcels Dispatched  : 75 / 75
+Total Trips Needed  : 12
+Cumulative Distance : 1265.30 km
+Missed Deadlines    : 50
+Shift Completion    : 47h:02m
+
+Stage-Wise Runtime Breakdown:
++----------------+----------------+-------+
+| Pipeline Stage | Execution Time | Share |
++----------------+----------------+-------+
+| SORTING        | 0.4304 ms      | 3.9%  |
+| KNAPSACK       | 5.7822 ms      | 52.1% |
+| DIJKSTRA       | 4.5282 ms      | 40.8% |
+| TSP            | 0.3579 ms      | 3.2%  |
++----------------+----------------+-------+

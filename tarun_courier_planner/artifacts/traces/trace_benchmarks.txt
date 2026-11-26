@@ -1,0 +1,41 @@
+PHASE 4 — EMPIRICAL PERFORMANCE BENCHMARKS & OPTIMIZATION ANALYSIS
+================================================================================
+
+1. Sorting Algorithms (ms):
+  N=100   -> merge=0.542 | quick=0.485 | heap=0.752 | insertion=0.945 | timsort=0.033
+  N=500   -> merge=3.453 | quick=3.395 | heap=5.057 | insertion=27.070 | timsort=0.205
+  N=1000  -> merge=8.145 | quick=7.103 | heap=11.887 | insertion=105.663 | timsort=0.462
+  N=2500  -> merge=22.833 | quick=19.723 | heap=34.924 | insertion=712.517 | timsort=1.448
+  N=5000  -> merge=52.654 | quick=48.871 | heap=93.442 | insertion=N/A | timsort=3.915
+  N=10000 -> merge=135.089 | quick=124.483 | heap=199.411 | insertion=N/A | timsort=9.677
+
+2. 0/1 Knapsack DP vs Space-Optimized 1D vs Greedy (Capacity = 450 kg, ms):
+  N=25   -> 2D Tabular DP=2.065 | 1D Space-Optimized DP=2.258 | Greedy Value/Weight=0.015
+  N=75   -> 2D Tabular DP=6.544 | 1D Space-Optimized DP=6.771 | Greedy Value/Weight=0.044
+  N=150  -> 2D Tabular DP=12.769 | 1D Space-Optimized DP=13.879 | Greedy Value/Weight=0.085
+  N=300  -> 2D Tabular DP=26.268 | 1D Space-Optimized DP=27.365 | Greedy Value/Weight=0.176
+  N=600  -> 2D Tabular DP=53.499 | 1D Space-Optimized DP=56.966 | Greedy Value/Weight=0.362
+  N=1000 -> 2D Tabular DP=92.046 | 1D Space-Optimized DP=90.764 | Greedy Value/Weight=0.592
+  Correctness (100 random trials): 2D DP Exact = 100% | Greedy Avg = 97.98% of optimum
+
+3. Dijkstra Shortest Path: Binary Heap vs Linear Scan (ms):
+  V=50   -> Binary Heap O((V+E) log V)=0.063 | Linear Scan O(V^2)=0.195
+  V=150  -> Binary Heap O((V+E) log V)=0.377 | Linear Scan O(V^2)=3.046
+  V=300  -> Binary Heap O((V+E) log V)=0.407 | Linear Scan O(V^2)=5.520
+  V=600  -> Binary Heap O((V+E) log V)=0.938 | Linear Scan O(V^2)=22.157
+  V=1000 -> Binary Heap O((V+E) log V)=1.646 | Linear Scan O(V^2)=66.651
+
+4. TSP Approximation vs Exact Held-Karp DP (ms & Tour Quality Ratio):
+  K=5  -> NN=0.008ms (1.000x) | NN+2Opt=0.009ms (1.000x) | HeldKarp=0.213ms (1.000x)
+  K=6  -> NN=0.016ms (1.136x) | NN+2Opt=0.038ms (1.000x) | HeldKarp=0.493ms (1.000x)
+  K=7  -> NN=0.012ms (1.011x) | NN+2Opt=0.054ms (1.000x) | HeldKarp=1.306ms (1.000x)
+  K=8  -> NN=0.015ms (1.027x) | NN+2Opt=0.069ms (1.000x) | HeldKarp=3.329ms (1.000x)
+  K=9  -> NN=0.017ms (1.092x) | NN+2Opt=0.068ms (1.021x) | HeldKarp=8.161ms (1.000x)
+  K=10 -> NN=0.038ms (1.350x) | NN+2Opt=0.250ms (1.000x) | HeldKarp=19.704ms (1.000x)
+  K=11 -> NN=0.022ms (1.001x) | NN+2Opt=0.075ms (1.000x) | HeldKarp=48.125ms (1.000x)
+  K=12 -> NN=0.028ms (1.358x) | NN+2Opt=0.159ms (1.086x) | HeldKarp=121.021ms (1.000x)
+
+5. Integrated End-to-End Pipeline Scaling (ms):
+  small  (N=15 , V=11 , Trips=3 ) -> Sort=0.053 | DP=0.298 | Dijkstra=0.406 | TSP=0.064 | Total=0.822 ms
+  medium (N=75 , V=35 , Trips=12) -> Sort=0.381 | DP=5.648 | Dijkstra=4.736 | TSP=0.333 | Total=11.097 ms
+  large  (N=450, V=180, Trips=44) -> Sort=3.221 | DP=189.467 | Dijkstra=144.725 | TSP=2.920 | Total=340.333 ms

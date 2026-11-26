@@ -1,0 +1,280 @@
+{
+  "name": "gurugram_hub_small",
+  "depot": 0,
+  "capacity_kg": 40,
+  "speed_kmph": 32.0,
+  "service_minutes": 5.0,
+  "loading_minutes": 10.0,
+  "nodes": [
+    {
+      "id": 0,
+      "name": "KRMU Sohna Rd Hub",
+      "x": 10.0,
+      "y": 2.0
+    },
+    {
+      "id": 1,
+      "name": "Badshahpur Chowk",
+      "x": 12.5,
+      "y": 6.0
+    },
+    {
+      "id": 2,
+      "name": "Subhash Chowk",
+      "x": 14.0,
+      "y": 9.5
+    },
+    {
+      "id": 3,
+      "name": "Rajiv Chowk",
+      "x": 13.5,
+      "y": 13.5
+    },
+    {
+      "id": 4,
+      "name": "Sector 56 Market",
+      "x": 20.0,
+      "y": 10.0
+    },
+    {
+      "id": 5,
+      "name": "HUDA City Centre",
+      "x": 16.5,
+      "y": 15.5
+    },
+    {
+      "id": 6,
+      "name": "Sector 14",
+      "x": 11.0,
+      "y": 17.5
+    },
+    {
+      "id": 7,
+      "name": "IFFCO Chowk",
+      "x": 18.0,
+      "y": 18.5
+    },
+    {
+      "id": 8,
+      "name": "DLF Cyber City",
+      "x": 23.5,
+      "y": 17.0
+    },
+    {
+      "id": 9,
+      "name": "Udyog Vihar Ph-4",
+      "x": 21.5,
+      "y": 22.0
+    },
+    {
+      "id": 10,
+      "name": "Sector 29 Leisure Valley",
+      "x": 15.0,
+      "y": 20.5
+    }
+  ],
+  "edges": [
+    [
+      0,
+      1,
+      5.8
+    ],
+    [
+      1,
+      2,
+      4.6
+    ],
+    [
+      1,
+      6,
+      13.5
+    ],
+    [
+      2,
+      3,
+      4.9
+    ],
+    [
+      2,
+      4,
+      7.3
+    ],
+    [
+      3,
+      5,
+      4.4
+    ],
+    [
+      3,
+      6,
+      5.8
+    ],
+    [
+      4,
+      5,
+      8.0
+    ],
+    [
+      4,
+      8,
+      9.5
+    ],
+    [
+      5,
+      7,
+      4.1
+    ],
+    [
+      5,
+      10,
+      6.4
+    ],
+    [
+      6,
+      10,
+      6.1
+    ],
+    [
+      7,
+      8,
+      7.0
+    ],
+    [
+      7,
+      9,
+      6.0
+    ],
+    [
+      8,
+      9,
+      6.6
+    ],
+    [
+      9,
+      10,
+      8.1
+    ]
+  ],
+  "parcels": [
+    {
+      "id": "P01",
+      "destination": 5,
+      "weight": 8,
+      "value": 55,
+      "deadline_h": 2.0,
+      "priority": 5
+    },
+    {
+      "id": "P02",
+      "destination": 8,
+      "weight": 10,
+      "value": 60,
+      "deadline_h": 2.5,
+      "priority": 5
+    },
+    {
+      "id": "P03",
+      "destination": 7,
+      "weight": 5,
+      "value": 45,
+      "deadline_h": 3.0,
+      "priority": 4
+    },
+    {
+      "id": "P04",
+      "destination": 10,
+      "weight": 7,
+      "value": 42,
+      "deadline_h": 3.5,
+      "priority": 4
+    },
+    {
+      "id": "P05",
+      "destination": 3,
+      "weight": 11,
+      "value": 38,
+      "deadline_h": 4.0,
+      "priority": 3
+    },
+    {
+      "id": "P06",
+      "destination": 2,
+      "weight": 4,
+      "value": 28,
+      "deadline_h": 4.5,
+      "priority": 3
+    },
+    {
+      "id": "P07",
+      "destination": 9,
+      "weight": 6,
+      "value": 50,
+      "deadline_h": 3.5,
+      "priority": 4
+    },
+    {
+      "id": "P08",
+      "destination": 1,
+      "weight": 6,
+      "value": 22,
+      "deadline_h": 5.5,
+      "priority": 2
+    },
+    {
+      "id": "P09",
+      "destination": 6,
+      "weight": 9,
+      "value": 32,
+      "deadline_h": 6.5,
+      "priority": 3
+    },
+    {
+      "id": "P10",
+      "destination": 4,
+      "weight": 12,
+      "value": 36,
+      "deadline_h": 7.0,
+      "priority": 2
+    },
+    {
+      "id": "P11",
+      "destination": 7,
+      "weight": 4,
+      "value": 24,
+      "deadline_h": 6.0,
+      "priority": 3
+    },
+    {
+      "id": "P12",
+      "destination": 5,
+      "weight": 14,
+      "value": 40,
+      "deadline_h": 8.5,
+      "priority": 2
+    },
+    {
+      "id": "P13",
+      "destination": 9,
+      "weight": 8,
+      "value": 46,
+      "deadline_h": 5.0,
+      "priority": 4
+    },
+    {
+      "id": "P14",
+      "destination": 3,
+      "weight": 5,
+      "value": 18,
+      "deadline_h": 10.0,
+      "priority": 1
+    },
+    {
+      "id": "P15",
+      "destination": 4,
+      "weight": 55,
+      "value": 15,
+      "deadline_h": 18.0,
+      "priority": 1
+    }
+  ]
+}

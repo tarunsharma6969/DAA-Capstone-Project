@@ -1,0 +1,2 @@
+# Optional: used only for generating runtime charts and route maps.
+matplotlib>=3.5
